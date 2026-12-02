@@ -5,7 +5,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 const { chf, toEpisodeApi, fromEpisodeApi, generateLocalId, fromPaiementApi } = require('../api/supabase');
 const { firebase, auth, db, LOG_TARGETS_KEY, LOG_DOSSIER_BROUILLON_KEY, enregistrerAudit } = require('../api/firebase');
-const { CONFIG_LITS, prixLit, CATEGORIES_LISTE, LISTE_ONG } = require('../utils/constants');
+const { CONFIG_LITS, prixLit, CATEGORIES_LISTE, LISTE_ONG, estActeQuantiteUnique } = require('../utils/constants');
 const { MEDICAMENTS_PAR_DEFAUT, ACTES_PAR_DEFAUT } = require('../utils/defaultCatalog');
 const { formaterNomPropre, formatPrix } = require('../utils/helpers');
 const { chiffrerTexte, dechiffrerTexte } = require('../utils/crypto');
@@ -871,9 +871,15 @@ function AppHospitaliere({ onQuitter, userRole, userDisplayName, userEmail, role
     const estDonDeCetOng = cat === "med" && typePatient === "ONG" && selectedOng && (item.dons || []).some(d => d.ong === selectedOng);
     const prixEffectif = estDonDeCetOng ? 0 : ((tarifChoisi === "nouveau" && item.nouveauPrix != null && item.nouveauPrix !== "") ? parseFloat(item.nouveauPrix) : item.prix);
     if (estDonDeCetOng) showToast(`🎁 ${item.nom} facturé 0 — stock donné par ${selectedOng}`, "info");
+    // Labo / sono / accouchement / césarienne : jamais en double sur une fiche (quantité 1, pas de 2e ajout).
+    const uniqueSeulement = estActeQuantiteUnique(item, cat);
+    if (uniqueSeulement) {
+      if (lignesCalcul.some(l => l.itemId === item.id && l.type === cat)) { showToast(`"${item.nom}" est déjà sur cette fiche : un même examen/acte ne peut pas être ajouté 2 fois.`, "error"); return; }
+      qte = 1;
+    }
     setLignesCalcul(prev => {
       const index = prev.findIndex(l => l.itemId === item.id && l.type === cat);
-      if (index !== -1) return prev.map((l, idx) => idx === index ? { ...l, qte: l.qte + qte } : l);
+      if (index !== -1) return prev.map((l, idx) => idx === index ? { ...l, qte: uniqueSeulement ? 1 : l.qte + qte } : l);
       return [...prev, { id: "l-" + Math.random().toString(36).slice(2, 6), itemId: item.id, type: cat, sub: cat === "med" ? "" : (item.sub || ""), nom: item.nom, qte, prix: prixEffectif }];
     });
     setPaiementEffectue(false);

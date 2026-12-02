@@ -42,7 +42,13 @@ const prixLit = (typeLit, tarifChoisi) => {
 const DB_NAME = "CHFAuditeurProDB_v16";
 const STORE_NAME = "archives_dossiers";
 
+// Actes qu'on ne facture jamais en double sur une même fiche : examens de labo, sonographies,
+// accouchements, césariennes. Quantité toujours 1 ; le même acte ne peut pas être ajouté deux fois.
+const SOUS_CATEGORIES_QUANTITE_UNIQUE = ['labo', 'sono', 'accouchement', 'cesarienne'];
+const estActeQuantiteUnique = (ligneOuItem, type) => (type || ligneOuItem?.type) === 'acte' && SOUS_CATEGORIES_QUANTITE_UNIQUE.includes(ligneOuItem?.sub);
+
 module.exports = {
+  SOUS_CATEGORIES_QUANTITE_UNIQUE, estActeQuantiteUnique,
   LISTE_ONG,
   CONFIG_LITS,
   prixLit,
