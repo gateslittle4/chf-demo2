@@ -1314,6 +1314,43 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
   const peutModifier = userRole === 'direction' || userRole === 'administrateur' || userRole === 'comptable';
   const peutExporter = userRole === 'auditeur' || userRole === 'comptable' || userRole === 'direction' || userRole === 'administrateur';
   const peutRouvrir = userRole === 'comptable' || userRole === 'direction' || userRole === 'administrateur';
+
+  // --- Modification du mois d'un lot (facturation) : applique le nouveau mois à TOUS les dossiers du lot ---
+  const [lotMoisEdition, setLotMoisEdition] = useState(null); // { numero, valeur } pendant la saisie
+  const enregistrerMoisLot = async (lot, nouveauMois) => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(nouveauMois || '')) { showToast("Choisis un mois valide.", "error"); return; }
+    setLotMoisEdition(null);
+    if (nouveauMois === lot.moisLot) return;
+    const ids = lot.dossiers.map(d => d.id);
+    setVerifications(prev => prev.map(v => ids.includes(v.id) ? { ...v, moisLot: nouveauMois } : v));
+    enregistrerAudit('lot_mois_modifie', { ongPartenaire: lotOngSelectionne, numeroLot: lot.numero, ancienMois: lot.moisLot || null, nouveauMois, nombreDossiers: ids.length });
+    const echecs = [];
+    await Promise.all(ids.map(async (id) => {
+      try { await chf.updateEpisode(id, toEpisodeApi({ moisLot: nouveauMois })); }
+      catch (e) { if (!e.isOfflineQueue) echecs.push(id); }
+    }));
+    if (echecs.length) showToast(`⚠️ Mois du lot ${lot.numero} changé à l'écran, mais ${echecs.length} dossier(s) n'ont PAS été enregistrés sur le serveur. Réessaie.`, "error");
+    else showToast(`✅ Lot ${lot.numero} : mois changé en ${formaterMoisFr(nouveauMois)} (${ids.length} dossier${ids.length > 1 ? 's' : ''})`, "success");
+  };
+  const rendreMoisLot = (lot, classeSup = '') => {
+    if (lotMoisEdition && lotMoisEdition.numero === lot.numero) {
+      return (
+        <span className={`inline-flex items-center gap-1 ${classeSup}`}>
+          <input type="month" value={lotMoisEdition.valeur} onChange={e => setLotMoisEdition({ numero: lot.numero, valeur: e.target.value })} className="border rounded px-1 py-0.5 text-xs font-bold" />
+          <button onClick={() => enregistrerMoisLot(lot, lotMoisEdition.valeur)} className="bg-green-600 text-white font-black px-2 py-0.5 rounded">✓</button>
+          <button onClick={() => setLotMoisEdition(null)} className="bg-gray-200 text-gray-600 font-black px-2 py-0.5 rounded">✕</button>
+        </span>
+      );
+    }
+    return (
+      <span className={`inline-flex items-center gap-1 ${classeSup}`}>
+        {lot.moisLot
+          ? <span className="bg-blue-100 text-blue-800 font-black px-2 py-0.5 rounded-full">{formaterMoisFr(lot.moisLot)}</span>
+          : <span className="bg-gray-200 text-gray-500 font-bold px-2 py-0.5 rounded-full" title="Aucun mois assigné à ce lot">Mois non défini</span>}
+        {peutModifier && <button onClick={() => setLotMoisEdition({ numero: lot.numero, valeur: lot.moisLot || moisLotChoisi })} title="Modifier le mois de ce lot" className="text-gray-500 hover:text-blue-700 font-bold normal-case">✏️</button>}
+      </span>
+    );
+  };
   const rouvrirDossierSuspendu = (dossier) => { if (!confirm(`Rouvrir le dossier de ${dossier.nomPatient} ?${dossier.noteSuspension ? `\n\n📝 Note laissée à la suspension :\n${dossier.noteSuspension}` : ''}`)) return; onChargerPourModif(dossier); showToast(`Dossier de ${dossier.nomPatient} rouvert`, "success"); };
 
   const validerFichesProblematiques = async (dossier) => {
@@ -1417,11 +1454,7 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
               <div className="divide-y">
                 {lotsDuPartenaire.map(lot => (
                   <div key={lot.numero} className="flex justify-between items-center py-2 text-xs">
-                    <span className="font-bold text-gray-700 flex items-center flex-wrap gap-1">Lot {lot.numero} {lot.moisLot ? (
-                      <span className="bg-blue-100 text-blue-800 font-black px-2 py-0.5 rounded-full">{formaterMoisFr(lot.moisLot)}</span>
-                    ) : (
-                      <span className="bg-gray-200 text-gray-500 font-bold px-2 py-0.5 rounded-full" title="Aucun mois assigné à ce lot">Mois non défini</span>
-                    )} — {lot.dossiers.length} dossier(s) — {formatPrixEtGdes(lot.total)}{RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] && <span className="text-purple-700" title={`Rabais de ${RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne]}% fixé au contrat — toujours appliqué`}>🔒 {RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne]}% → {formatPrix(lot.total * (1 - RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] / 100))}</span>}{lot.verrouille && <span className="text-red-700" title="Lot approuvé et verrouillé">🔒</span>}</span>
+                    <span className="font-bold text-gray-700 flex items-center flex-wrap gap-1">Lot {lot.numero} {rendreMoisLot(lot)} — {lot.dossiers.length} dossier(s) — {formatPrixEtGdes(lot.total)}{RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] && <span className="text-purple-700" title={`Rabais de ${RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne]}% fixé au contrat — toujours appliqué`}>🔒 {RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne]}% → {formatPrix(lot.total * (1 - RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] / 100))}</span>}{lot.verrouille && <span className="text-red-700" title="Lot approuvé et verrouillé">🔒</span>}</span>
                     <div className="flex gap-2">
                       <button onClick={() => setLotFocusedNumero(lot.numero)} className="text-blue-600 font-bold underline">Voir</button>
                       <button onClick={() => reimprimerLot(lotOngSelectionne, lot.numero)} className="text-purple-700 font-bold underline">🔄 Réimprimer</button>
@@ -1435,11 +1468,7 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
           {lotFocused && (
             <div className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-b pb-1">
-                <h3 className="font-black text-gray-700 text-xs uppercase">📦 Lot {lotFocused.numero} — {lotOngSelectionne} {lotFocused.moisLot ? (
-                  <span className="ml-1 bg-blue-100 text-blue-800 font-black px-2 py-0.5 rounded-full">{formaterMoisFr(lotFocused.moisLot)}</span>
-                ) : (
-                  <span className="ml-1 bg-gray-200 text-gray-500 font-bold px-2 py-0.5 rounded-full" title="Aucun mois assigné à ce lot">Mois non défini</span>
-                )} — {lotFocused.dossiers.length} dossier{lotFocused.dossiers.length > 1 ? 's' : ''} — {formatPrixEtGdes(lotFocused.total)}{RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] ? (
+                <h3 className="font-black text-gray-700 text-xs uppercase">📦 Lot {lotFocused.numero} — {lotOngSelectionne} {rendreMoisLot(lotFocused, 'ml-1')} — {lotFocused.dossiers.length} dossier{lotFocused.dossiers.length > 1 ? 's' : ''} — {formatPrixEtGdes(lotFocused.total)}{RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] ? (
                   <span className="ml-1 text-purple-700" title={`Rabais de ${RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne]}% fixé au contrat — toujours appliqué`}>🔒 {RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne]}% → {formatPrixEtGdes(lotFocused.total * (1 - RABAIS_CONTRACTUEL_PAR_ONG[lotOngSelectionne] / 100))}</span>
                 ) : (appliqueRabais10 && <span className="ml-1 text-purple-700" title="Rabais 10% coché ci-dessous">Rabais 10% → {formatPrixEtGdes(lotFocused.total * 0.9)}</span>)}{lotFocused.verrouille && <span className="ml-1 text-red-700" title="Lot approuvé et verrouillé — aucun nouveau dossier ne peut y être ajouté">🔒 Verrouillé</span>}</h3>
                 <div className="flex flex-wrap gap-2 items-center">
