@@ -327,6 +327,10 @@ const trierAvecRegroupementMereBebe = (dossiersDuLot, tousLesDossiers) => {
       ...v,
       estBebeAvecMere,
       nomMereTrouvee: estBebeAvecMere ? mere.nomPatient : null,
+      // Où se trouve la mère par rapport à ce lot : même lot / autre lot (déjà passé) / pas encore en lot.
+      mereMemeLot: estBebeAvecMere && idsDuLot.has(mere.id),
+      mereNumeroLot: estBebeAvecMere ? (mere.numeroLot ?? null) : null,
+      mereOngAutre: estBebeAvecMere && mere.ongPartenaire && mere.ongPartenaire !== v.ongPartenaire ? mere.ongPartenaire : null,
       estBebeSansMere: bebe && !estBebeAvecMere,
       orthographeIncoherente: estBebeAvecMere && formaterNomPropre(nomMereExtrait) !== formaterNomPropre(mere.nomPatient),
       cesarienneSansSono: ((cumul.cesarienne || 0) > 0 || (cumul.accouchement || 0) > 0) && !((cumul.sono || 0) > 0),
@@ -1530,6 +1534,11 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
                           ? <span title={`Bébés rattachés : ${v.nomsBebesRattaches.join(', ')} — le catalogue n'a pas de tarif césarienne gémellaire, la césarienne reste facturée seule`} className="bg-gray-100 text-gray-600 border border-gray-200 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👶👶 Jumeaux — césarienne</span>
                           : <span title={`Cette mère a ${v.nomsBebesRattaches.length} dossiers bébé (${v.nomsBebesRattaches.join(', ')}) : vérifie si l'accouchement doit être facturé en gémellaire plutôt qu'en physiologique`} className="bg-amber-100 text-amber-700 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👶👶 Accouchement gémellaire possible</span>)}
                       {v.estBebeAvecMere && <span title={`Rattaché au dossier de ${v.nomMereTrouvee} — pas besoin d'ouvrir de fiche Admission/Consultation pour ce bébé, il est déjà couvert par celle de sa mère`} className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👩 Mère : {v.nomMereTrouvee}</span>}
+                      {v.estBebeAvecMere && (v.mereMemeLot
+                        ? <span title="Le dossier de la mère est dans le même lot que ce bébé" className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.5 rounded mr-1">✅ Mère dans le même lot</span>
+                        : v.mereNumeroLot != null
+                          ? <span title={`Le dossier de la mère est dans le lot ${v.mereNumeroLot}${v.mereOngAutre ? ` de ${v.mereOngAutre}` : ''}, pas dans celui-ci`} className="bg-indigo-100 text-indigo-800 text-[9px] font-black px-1.5 py-0.5 rounded mr-1">📦 Mère dans le lot {v.mereNumeroLot}{v.mereOngAutre ? ` (${v.mereOngAutre})` : ''}{(v.numeroLot == null || (!v.mereOngAutre && v.mereNumeroLot < v.numeroLot)) ? ' — lot passé' : ''}</span>
+                          : <span title="Le dossier de la mère n'est dans aucun lot pour l'instant" className="bg-gray-100 text-gray-600 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">Mère pas encore dans un lot</span>)}
                       {v.estBebeSansMere && <span title="Aucun dossier de mère retrouvé dans tout l'historique — vérifie s'il faut ouvrir une fiche d'urgence pour ce bébé" className="bg-red-100 text-red-700 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">🚨 Sans mère</span>}
                       {v.sansExeat && <span title="Aucun séjour (exeat) sur ce dossier — vérifie s'il a été oublié" className="bg-red-100 text-red-700 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">🚨 Sans exeat</span>}
                       {v.orthographeIncoherente && <span title="Le nom de la mère tapé dans ce dossier bébé ne correspond pas exactement à l'orthographe du dossier de la mère (accents, espaces...) — harmonise les deux avant l'envoi du lot" className="bg-amber-100 text-amber-700 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">✏️ Orthographe mère/bébé</span>}
