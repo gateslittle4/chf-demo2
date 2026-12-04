@@ -279,6 +279,13 @@ const bebesRattachesParMere = (poolRecherche, indexMeres) => {
   bebesParMereCache.set(poolRecherche, parMere);
   return parMere;
 };
+// Naissances multiples : 2 = jumeaux, 3 = triplés, 4 = quadruplés, au-delà on donne simplement le nombre.
+const libelleNaissanceMultiple = (n) => {
+  if (n === 2) return { emoji: '👶👶', mot: 'Jumeaux' };
+  if (n === 3) return { emoji: '👶👶👶', mot: 'Triplés' };
+  if (n === 4) return { emoji: '👶👶👶👶', mot: 'Quadruplés' };
+  return { emoji: '👶', mot: `${n} bébés` };
+};
 const aAccouchementGemellaire = (dossier) => (dossier.fiches || []).some(f =>
   (f.rawState?.lignesCalcul || []).some(l => l.type === 'acte' && (l.itemId === 'a3' || /g[ée]mellaire/i.test(l.nom || ''))));
 
@@ -1528,11 +1535,18 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
                       <button onClick={() => toggleDossierComplet(v)} title={v.dossierComplet ? "Dossier marqué complet — cliquer pour annuler" : "Marquer ce dossier comme complet"} className={`inline-flex items-center justify-center w-4 h-4 rounded-full border align-middle mr-1 ${v.dossierComplet ? 'bg-emerald-500 border-emerald-600 text-white' : 'bg-white border-gray-300 text-gray-300 hover:border-emerald-400 hover:text-emerald-400'}`}>
                         <Check size={10}/>
                       </button>
-                      {v.jumeauxProbables && (v.accouchementGemellaireFacture
-                        ? <span title={`Bébés rattachés : ${v.nomsBebesRattaches.join(', ')}`} className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👶👶 Accouchement gémellaire ✓</span>
-                        : v.cesarienneFacturee
-                          ? <span title={`Bébés rattachés : ${v.nomsBebesRattaches.join(', ')} — le catalogue n'a pas de tarif césarienne gémellaire, la césarienne reste facturée seule`} className="bg-gray-100 text-gray-600 border border-gray-200 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👶👶 Jumeaux — césarienne</span>
-                          : <span title={`Cette mère a ${v.nomsBebesRattaches.length} dossiers bébé (${v.nomsBebesRattaches.join(', ')}) : vérifie si l'accouchement doit être facturé en gémellaire plutôt qu'en physiologique`} className="bg-amber-100 text-amber-700 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👶👶 Accouchement gémellaire possible</span>)}
+                      {v.jumeauxProbables && (() => {
+                        const nb = v.nomsBebesRattaches.length;
+                        const { emoji, mot } = libelleNaissanceMultiple(nb);
+                        const liste = v.nomsBebesRattaches.join(', ');
+                        if (v.accouchementGemellaireFacture) {
+                          return <span title={`Bébés rattachés (${nb}) : ${liste}${nb > 2 ? " — le catalogue n'a que l'accouchement gémellaire : vérifie que la facturation convient pour " + nb + " bébés" : ''}`} className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">{nb === 2 ? `${emoji} Accouchement gémellaire ✓` : `${emoji} ${mot} — accouchement gémellaire facturé ✓`}</span>;
+                        }
+                        if (v.cesarienneFacturee) {
+                          return <span title={`Bébés rattachés (${nb}) : ${liste} — le catalogue n'a pas de tarif césarienne gémellaire, la césarienne reste facturée seule`} className="bg-gray-100 text-gray-600 border border-gray-200 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">{emoji} {mot} — césarienne</span>;
+                        }
+                        return <span title={`Cette mère a ${nb} dossiers bébé (${liste}) : vérifie si l'accouchement doit être facturé en gémellaire plutôt qu'en physiologique`} className="bg-amber-100 text-amber-700 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">{nb === 2 ? `${emoji} Accouchement gémellaire possible` : `${emoji} ${mot} : vérifie l'accouchement`}</span>;
+                      })()}
                       {v.estBebeAvecMere && <span title={`Rattaché au dossier de ${v.nomMereTrouvee} — pas besoin d'ouvrir de fiche Admission/Consultation pour ce bébé, il est déjà couvert par celle de sa mère`} className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-bold px-1.5 py-0.5 rounded mr-1">👩 Mère : {v.nomMereTrouvee}</span>}
                       {v.estBebeAvecMere && (v.mereMemeLot
                         ? <span title="Le dossier de la mère est dans le même lot que ce bébé" className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.5 rounded mr-1">✅ Mère dans le même lot</span>
