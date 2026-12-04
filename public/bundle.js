@@ -3624,7 +3624,8 @@
             estBebeAvecMere,
             nomMereTrouvee: estBebeAvecMere ? mere.nomPatient : null,
             // Où se trouve la mère par rapport à ce lot : même lot / autre lot (déjà passé) / pas encore en lot.
-            mereMemeLot: estBebeAvecMere && idsDuLot.has(mere.id),
+            mereMemeLot: estBebeAvecMere && v.numeroLot != null && mere.numeroLot === v.numeroLot && idsDuLot.has(mere.id),
+            // seulement si le bébé est VRAIMENT dans un lot (pas dans la liste « en attente »)
             mereNumeroLot: estBebeAvecMere ? (_a = mere.numeroLot) != null ? _a : null : null,
             mereOngAutre: estBebeAvecMere && mere.ongPartenaire && mere.ongPartenaire !== v.ongPartenaire ? mere.ongPartenaire : null,
             estBebeSansMere: bebe && !estBebeAvecMere,
