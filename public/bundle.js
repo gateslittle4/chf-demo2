@@ -3383,6 +3383,9 @@
         });
         return promesseExcelJS;
       }
+      var VIREMENT_PAR_ONG = {
+        "ALIMA": { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" }
+      };
       var nomCompletOng = (nom) => NOM_COMPLET_ONG[nom] || nom;
       var RABAIS_CONTRACTUEL_PAR_ONG = { "MSF-F": 10 };
       var formaterMoisFr = (moisLot) => {
@@ -3982,7 +3985,8 @@
             });
             const colonnesExport = Object.keys(LABELS_EXPORT).filter((k) => clesVues.has(k)).map((k) => ({ key: k, label: LABELS_EXPORT[k] }));
             const wb = new window.ExcelJS.Workbook();
-            const ws = wb.addWorksheet("Facturation");
+            const ws = wb.addWorksheet("Facturation", { pageSetup: { paperSize: 5, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+            const virement = VIREMENT_PAR_ONG[ongCible];
             const derniereCol = colonnesExport.length + 3;
             let r = 1;
             const ligneCentree = (texte, style) => {
@@ -4017,9 +4021,25 @@
             appliquerStyle(ws.getCell(r, 1), EXCEL_STYLES.gras);
             ws.getCell(r, 1).value = "FACTURE";
             ws.getCell(r, 2).value = `N\xB0${numeroLot}`;
-            ws.getCell(r, 5).value = nomCompletOng(ongCible);
-            appliquerStyle(ws.getCell(r, 5), EXCEL_STYLES.gras);
+            const colNomOng = virement ? 4 : 5;
+            ws.getCell(r, colNomOng).value = nomCompletOng(ongCible);
+            appliquerStyle(ws.getCell(r, colNomOng), EXCEL_STYLES.gras);
             r++;
+            if (virement) {
+              const colTitulaire = derniereCol - 2, colCompte = derniereCol - 4;
+              ws.mergeCells(r, 1, r, 2);
+              ws.getCell(r, 1).value = virement.consigne;
+              ws.mergeCells(r, colCompte, r, colCompte + 1);
+              ws.getCell(r, colCompte).value = virement.compte;
+              appliquerStyle(ws.getCell(r, colCompte), EXCEL_STYLES.gras);
+              ws.mergeCells(r, colTitulaire, r, derniereCol);
+              ws.getCell(r, colTitulaire).value = virement.titulaire;
+              appliquerStyle(ws.getCell(r, colTitulaire), { font: { bold: true }, alignment: { horizontal: "center", vertical: "center" } });
+              for (let ligne = 1; ligne <= r; ligne++) {
+                for (let col = 1; col <= derniereCol; col++) ws.getCell(ligne, col).border = EXCEL_STYLES.celluleStandard.border;
+              }
+              r++;
+            }
             r++;
             appliquerStyle(ws.getCell(r, 1), EXCEL_STYLES.teteColonne);
             ws.getCell(r, 1).value = "Nom et Prenom";
@@ -4124,7 +4144,13 @@
             const hauteurEnTetePx = [1, 2, 3, 4].reduce((total, i) => total + ws.getRow(i).height, 0) * (4 / 3);
             const RATIO_LARGEUR_HAUTEUR_LOGO = 264 / 300;
             const logoId = wb.addImage({ base64: LOGO_CHF_BASE64, extension: "png" });
-            ws.addImage(logoId, { tl: { col: 0, row: 0 }, br: { col: hauteurEnTetePx * RATIO_LARGEUR_HAUTEUR_LOGO / largeurColonne1Px, row: 4 } });
+            const EMU_PAR_PIXEL = 9525;
+            const largeurLogoPx = hauteurEnTetePx * RATIO_LARGEUR_HAUTEUR_LOGO;
+            const margeLogoPx = virement ? (largeurColonne1Px - largeurLogoPx) / 2 : 0;
+            ws.addImage(logoId, {
+              tl: { nativeCol: 0, nativeColOff: Math.round(margeLogoPx * EMU_PAR_PIXEL), nativeRow: 0, nativeRowOff: 0 },
+              br: { nativeCol: 0, nativeColOff: Math.round((margeLogoPx + largeurLogoPx) * EMU_PAR_PIXEL), nativeRow: 4, nativeRowOff: 0 }
+            });
             const buffer = await wb.xlsx.writeBuffer();
             const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
             const urlTelechargement = URL.createObjectURL(blob);

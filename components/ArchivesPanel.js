@@ -25,6 +25,11 @@ function chargerExcelJS() {
   });
   return promesseExcelJS;
 }
+// Partenaires dont l'en-tête Excel porte la consigne de virement (compte du CHF) et le quadrillage
+// complet, comme le modèle envoyé à ALIMA. Ajouter ici un autre partenaire au besoin.
+const VIREMENT_PAR_ONG = {
+  'ALIMA': { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" }
+};
 const nomCompletOng = (nom) => NOM_COMPLET_ONG[nom] || nom;
 // Rabais fixé par contrat pour certains partenaires -- toujours appliqué, jamais une case à cocher
 // à retenir (contrairement au rabais ponctuel proposé aux autres ONG). Ajouter ici si un autre
@@ -732,7 +737,10 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
       // Étape C : classeur ExcelJS + en-tête du document
       // Le logo flotte au-dessus de l'en-tête (coin haut-gauche), sans réserver de colonne dédiée dans le tableau.
       const wb = new window.ExcelJS.Workbook();
-      const ws = wb.addWorksheet("Facturation");
+      // Papier Legal (8,5 x 14 pouces = format n°5 d'Excel) en paysage ; ajusté à une page de large, autant
+      // de pages en hauteur que nécessaire, pour que les colonnes ne débordent pas sur une 2e feuille.
+      const ws = wb.addWorksheet("Facturation", { pageSetup: { paperSize: 5, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+      const virement = VIREMENT_PAR_ONG[ongCible];
       const derniereCol = colonnesExport.length + 3; // Nom(1) + Date(2) + colonnesExport(n) + Total
 
       let r = 1;
@@ -770,9 +778,27 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
       appliquerStyle(ws.getCell(r, 1), EXCEL_STYLES.gras);
       ws.getCell(r, 1).value = "FACTURE";
       ws.getCell(r, 2).value = `N°${numeroLot}`;
-      ws.getCell(r, 5).value = nomCompletOng(ongCible);
-      appliquerStyle(ws.getCell(r, 5), EXCEL_STYLES.gras);
+      const colNomOng = virement ? 4 : 5;
+      ws.getCell(r, colNomOng).value = nomCompletOng(ongCible);
+      appliquerStyle(ws.getCell(r, colNomOng), EXCEL_STYLES.gras);
       r++;
+      if (virement) {
+        // Placé depuis la droite (le nombre de colonnes varie d'un lot à l'autre) : titulaire sur les
+        // 3 dernières colonnes, numéro de compte sur les 2 précédentes. Il y a toujours au moins 7 colonnes.
+        const colTitulaire = derniereCol - 2, colCompte = derniereCol - 4;
+        ws.mergeCells(r, 1, r, 2);
+        ws.getCell(r, 1).value = virement.consigne;
+        ws.mergeCells(r, colCompte, r, colCompte + 1);
+        ws.getCell(r, colCompte).value = virement.compte;
+        appliquerStyle(ws.getCell(r, colCompte), EXCEL_STYLES.gras);
+        ws.mergeCells(r, colTitulaire, r, derniereCol);
+        ws.getCell(r, colTitulaire).value = virement.titulaire;
+        appliquerStyle(ws.getCell(r, colTitulaire), { font: { bold: true }, alignment: { horizontal: "center", vertical: "center" } });
+        for (let ligne = 1; ligne <= r; ligne++) {
+          for (let col = 1; col <= derniereCol; col++) ws.getCell(ligne, col).border = EXCEL_STYLES.celluleStandard.border;
+        }
+        r++;
+      }
       r++; // ligne vide
 
       appliquerStyle(ws.getCell(r, 1), EXCEL_STYLES.teteColonne); ws.getCell(r, 1).value = "Nom et Prenom";
@@ -856,14 +882,23 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
       // La largeur de la colonne 1 (col 0) ne suit PAS le même ratio px/unité que la hauteur des
       // lignes -- une fraction de colonne fixe ("col: 0.5") écrasait donc légèrement le logo
       // (rond visiblement ovale) dès que la largeur de colonne 1 ou la hauteur des lignes d'en-tête
-      // changeait. On calcule ici la fraction de colonne exacte à partir des dimensions réelles du
+      // changeait. On calcule ici la largeur exacte à partir des dimensions réelles du
       // PNG (264x300, mesurées une fois) pour que le rendu ne dépende plus d'un ratio à l'oeil.
       const MDW_CALIBRI_11 = 7; // largeur du chiffre le plus large, police par défaut du classeur (aucune police custom définie) -- cf. formule OOXML largeur colonne -> pixels
       const largeurColonne1Px = ((256 * ws.getColumn(1).width + Math.trunc(128 / MDW_CALIBRI_11)) / 256) * MDW_CALIBRI_11;
       const hauteurEnTetePx = [1, 2, 3, 4].reduce((total, i) => total + ws.getRow(i).height, 0) * (4 / 3); // pt -> px (96 dpi)
       const RATIO_LARGEUR_HAUTEUR_LOGO = 264 / 300;
       const logoId = wb.addImage({ base64: LOGO_CHF_BASE64, extension: 'png' });
-      ws.addImage(logoId, { tl: { col: 0, row: 0 }, br: { col: (hauteurEnTetePx * RATIO_LARGEUR_HAUTEUR_LOGO) / largeurColonne1Px, row: 4 } });
+      // Décalages donnés directement en EMU (9525 par pixel) : passer une fraction de colonne ({ col: 0.5 })
+      // fait convertir la largeur par ExcelJS avec un facteur fixe qui ne correspond pas à la vraie largeur
+      // de la colonne -> logo écrasé à ~15 % de sa largeur dans le fichier produit.
+      const EMU_PAR_PIXEL = 9525;
+      const largeurLogoPx = hauteurEnTetePx * RATIO_LARGEUR_HAUTEUR_LOGO;
+      const margeLogoPx = virement ? (largeurColonne1Px - largeurLogoPx) / 2 : 0; // centré dans la 1re colonne sur le modèle avec virement
+      ws.addImage(logoId, {
+        tl: { nativeCol: 0, nativeColOff: Math.round(margeLogoPx * EMU_PAR_PIXEL), nativeRow: 0, nativeRowOff: 0 },
+        br: { nativeCol: 0, nativeColOff: Math.round((margeLogoPx + largeurLogoPx) * EMU_PAR_PIXEL), nativeRow: 4, nativeRowOff: 0 }
+      });
 
       const buffer = await wb.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
