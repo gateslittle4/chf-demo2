@@ -6,6 +6,7 @@ const { echapperHTML, formaterNomPropre, formatPrix, formatPrixEtGdes, formatGou
 const { Eye, Pencil, Trash2, Printer, Clock, FolderOpen, X, Download, Check } = require('../utils/icons');
 const { chf, toEpisodeApi } = require('../api/supabase');
 const { LOGO_CHF_BASE64 } = require('../utils/logoChf');
+const { resumeSejourFiches } = require('../utils/sejour');
 const { enregistrerAudit } = require('../api/firebase');
 const NOM_COMPLET_ONG = { "MSF-H": "MSF-HOLLANDE", "MSF-F": "MSF-FRANCE" }; // affiché en entier dans les rapports Excel — complète ici si d'autres partenaires sont abrégés
 
@@ -1566,6 +1567,7 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
                       <span className="inline-flex items-center justify-center h-5 px-1.5 mr-2 bg-gray-700 text-white rounded text-[10px] font-bold whitespace-nowrap" title="Position dans ce lot — correspond à la ligne dans l'Excel envoyé au partenaire">N-{ordinalParDossierLot[v.id]}</span>
                       <span className="inline-block sm:w-20 mr-2 sm:mr-2 text-gray-400 font-bold" title="N° Dossier">{v.numDossier ? `N°${v.numDossier}` : ''}</span>
                       <span className={`inline-block sm:w-16 mr-2 sm:mr-3 ${v.dateEntreePourTri && v.dateEntreePourTri !== '9999-12-31' ? 'text-gray-500' : 'text-red-500'}`}>{v.dateEntreePourTri && v.dateEntreePourTri !== '9999-12-31' ? v.dateEntreePourTri.split('-').reverse().join('/') : 'sans exeat'}</span>
+                      <span className="inline-block sm:w-24 mr-2 sm:mr-3 text-gray-500 whitespace-nowrap" title="Date de sortie">→ {resumeSejourFiches(v.fiches).sortie}</span>
                       {v.nomPatient}{' '}
                       <button onClick={() => toggleDossierComplet(v)} title={v.dossierComplet ? "Dossier marqué complet — cliquer pour annuler" : "Marquer ce dossier comme complet"} className={`inline-flex items-center justify-center w-4 h-4 rounded-full border align-middle mr-1 ${v.dossierComplet ? 'bg-emerald-500 border-emerald-600 text-white' : 'bg-white border-gray-300 text-gray-300 hover:border-emerald-400 hover:text-emerald-400'}`}>
                         <Check size={10}/>

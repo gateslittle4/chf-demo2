@@ -2502,6 +2502,39 @@
     }
   });
 
+  // utils/sejour.js
+  var require_sejour = __commonJS({
+    "utils/sejour.js"(exports, module) {
+      var { CONFIG_LITS } = require_constants();
+      var SANS_DATE = "\u2014";
+      var DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
+      var formaterJour = (iso) => iso.split("-").reverse().join("/");
+      function resumeSejourFiches(fiches) {
+        const periodes = [];
+        (fiches || []).forEach((f) => {
+          const rs = f && f.rawState || {};
+          const ajouter = (e, s, lit) => {
+            const ent = DATE_ISO.test(e || "") ? e : DATE_ISO.test(s || "") ? s : null;
+            const sor = DATE_ISO.test(s || "") ? s : ent;
+            if (ent) periodes.push({ ent, sor, lit });
+          };
+          ajouter(rs.dateEntree1, rs.dateSortie1, rs.typeLit1);
+          if (rs.multiPeriode) ajouter(rs.dateEntree2, rs.dateSortie2, rs.typeLit2);
+        });
+        if (periodes.length === 0) return { entree: SANS_DATE, sortie: SANS_DATE, lits: SANS_DATE };
+        const entree = periodes.map((p) => p.ent).sort()[0];
+        const sortie = periodes.map((p) => p.sor).sort().pop();
+        const lits = [];
+        periodes.forEach((p) => {
+          const nom = p.lit ? CONFIG_LITS[p.lit] && CONFIG_LITS[p.lit].nom || p.lit : null;
+          if (nom && !lits.includes(nom)) lits.push(nom);
+        });
+        return { entree: formaterJour(entree), sortie: formaterJour(sortie), lits: lits.length > 0 ? lits.join(" / ") : SANS_DATE };
+      }
+      module.exports = { resumeSejourFiches, SANS_DATE };
+    }
+  });
+
   // utils/crypto.js
   var require_crypto = __commonJS({
     "utils/crypto.js"(exports, module) {
@@ -3365,6 +3398,7 @@
       var { Eye, Pencil, Trash2, Printer, Clock, FolderOpen, X, Download, Check } = require_icons();
       var { chf, toEpisodeApi } = require_supabase();
       var { LOGO_CHF_BASE64 } = require_logoChf();
+      var { resumeSejourFiches } = require_sejour();
       var { enregistrerAudit } = require_firebase();
       var NOM_COMPLET_ONG = { "MSF-H": "MSF-HOLLANDE", "MSF-F": "MSF-FRANCE" };
       var promesseExcelJS = null;
@@ -4654,7 +4688,7 @@ ${dossier.noteSuspension}` : ""}`)) return;
             ajouterDossierAuLot(dossierAAjouterAuLot, lotFocused.numero, lotOngSelectionne);
             setDossierAAjouterAuLot("");
           }
-        }, disabled: !dossierAAjouterAuLot, className: "bg-emerald-700 text-white font-bold px-2 py-1.5 rounded text-[10px] disabled:opacity-30 whitespace-nowrap" }, "\u2795 Ajouter"))), /* @__PURE__ */ React.createElement("div", { className: "divide-y max-h-[640px] overflow-y-auto" }, dossiersLotAffiches.length === 0 && /* @__PURE__ */ React.createElement("p", { className: "text-gray-400 text-center py-3" }, "Aucun dossier ne correspond \xE0 ce filtre/recherche."), dossiersLotAffiches.map((v) => /* @__PURE__ */ React.createElement("div", { key: v.id, className: "flex justify-between items-start py-2 text-xs font-mono gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center justify-center h-5 px-1.5 mr-2 bg-gray-700 text-white rounded text-[10px] font-bold whitespace-nowrap", title: "Position dans ce lot \u2014 correspond \xE0 la ligne dans l'Excel envoy\xE9 au partenaire" }, "N-", ordinalParDossierLot[v.id]), /* @__PURE__ */ React.createElement("span", { className: "inline-block sm:w-20 mr-2 sm:mr-2 text-gray-400 font-bold", title: "N\xB0 Dossier" }, v.numDossier ? `N\xB0${v.numDossier}` : ""), /* @__PURE__ */ React.createElement("span", { className: `inline-block sm:w-16 mr-2 sm:mr-3 ${v.dateEntreePourTri && v.dateEntreePourTri !== "9999-12-31" ? "text-gray-500" : "text-red-500"}` }, v.dateEntreePourTri && v.dateEntreePourTri !== "9999-12-31" ? v.dateEntreePourTri.split("-").reverse().join("/") : "sans exeat"), v.nomPatient, " ", /* @__PURE__ */ React.createElement("button", { onClick: () => toggleDossierComplet(v), title: v.dossierComplet ? "Dossier marqu\xE9 complet \u2014 cliquer pour annuler" : "Marquer ce dossier comme complet", className: `inline-flex items-center justify-center w-4 h-4 rounded-full border align-middle mr-1 ${v.dossierComplet ? "bg-emerald-500 border-emerald-600 text-white" : "bg-white border-gray-300 text-gray-300 hover:border-emerald-400 hover:text-emerald-400"}` }, /* @__PURE__ */ React.createElement(Check, { size: 10 })), v.jumeauxProbables && (() => {
+        }, disabled: !dossierAAjouterAuLot, className: "bg-emerald-700 text-white font-bold px-2 py-1.5 rounded text-[10px] disabled:opacity-30 whitespace-nowrap" }, "\u2795 Ajouter"))), /* @__PURE__ */ React.createElement("div", { className: "divide-y max-h-[640px] overflow-y-auto" }, dossiersLotAffiches.length === 0 && /* @__PURE__ */ React.createElement("p", { className: "text-gray-400 text-center py-3" }, "Aucun dossier ne correspond \xE0 ce filtre/recherche."), dossiersLotAffiches.map((v) => /* @__PURE__ */ React.createElement("div", { key: v.id, className: "flex justify-between items-start py-2 text-xs font-mono gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center justify-center h-5 px-1.5 mr-2 bg-gray-700 text-white rounded text-[10px] font-bold whitespace-nowrap", title: "Position dans ce lot \u2014 correspond \xE0 la ligne dans l'Excel envoy\xE9 au partenaire" }, "N-", ordinalParDossierLot[v.id]), /* @__PURE__ */ React.createElement("span", { className: "inline-block sm:w-20 mr-2 sm:mr-2 text-gray-400 font-bold", title: "N\xB0 Dossier" }, v.numDossier ? `N\xB0${v.numDossier}` : ""), /* @__PURE__ */ React.createElement("span", { className: `inline-block sm:w-16 mr-2 sm:mr-3 ${v.dateEntreePourTri && v.dateEntreePourTri !== "9999-12-31" ? "text-gray-500" : "text-red-500"}` }, v.dateEntreePourTri && v.dateEntreePourTri !== "9999-12-31" ? v.dateEntreePourTri.split("-").reverse().join("/") : "sans exeat"), /* @__PURE__ */ React.createElement("span", { className: "inline-block sm:w-24 mr-2 sm:mr-3 text-gray-500 whitespace-nowrap", title: "Date de sortie" }, "\u2192 ", resumeSejourFiches(v.fiches).sortie), v.nomPatient, " ", /* @__PURE__ */ React.createElement("button", { onClick: () => toggleDossierComplet(v), title: v.dossierComplet ? "Dossier marqu\xE9 complet \u2014 cliquer pour annuler" : "Marquer ce dossier comme complet", className: `inline-flex items-center justify-center w-4 h-4 rounded-full border align-middle mr-1 ${v.dossierComplet ? "bg-emerald-500 border-emerald-600 text-white" : "bg-white border-gray-300 text-gray-300 hover:border-emerald-400 hover:text-emerald-400"}` }, /* @__PURE__ */ React.createElement(Check, { size: 10 })), v.jumeauxProbables && (() => {
           const nb = v.nomsBebesRattaches.length;
           const { emoji, mot } = libelleNaissanceMultiple(nb);
           const liste = v.nomsBebesRattaches.join(", ");
@@ -6665,6 +6699,7 @@ Cr\xE9er quand m\xEAme un NOUVEAU dossier s\xE9par\xE9 pour ce nom ?
       var { CONFIG_LITS, prixLit, CATEGORIES_LISTE, LISTE_ONG, estActeQuantiteUnique } = require_constants();
       var { MEDICAMENTS_PAR_DEFAUT, ACTES_PAR_DEFAUT } = require_defaultCatalog();
       var { formaterNomPropre, formatPrix } = require_helpers();
+      var { resumeSejourFiches } = require_sejour();
       var { chiffrerTexte, dechiffrerTexte } = require_crypto();
       var { ArrowUp, ArrowDown } = require_icons();
       var ToastManager = require_Toast();
@@ -7905,7 +7940,10 @@ ${fichesDossier.length} fiche(s) \u2014 le dossier sera cl\xF4tur\xE9 et archiv\
             },
             onOuvrirAchatExpress: () => setAchatExpressOuvert(true)
           }
-        ), onglet === "dashboard_direction" && (userRole === "direction" || userRole === "administrateur") && /* @__PURE__ */ React.createElement(DashboardDirectionPanel, { verifications, paiements, medicaments, actes }), onglet === "dashboard_caisse" && (userRole === "comptable" || userRole === "direction" || userRole === "administrateur") && /* @__PURE__ */ React.createElement(DashboardCaissePanel, { verifications, paiements, userDisplayName, listeOng: listeOngNoms, showToast }), onglet === "calcul" && modePreValidation && /* @__PURE__ */ React.createElement("div", { className: "bg-white p-6 rounded-xl border border-emerald-400 shadow-xl space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: "text-center border-b pb-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-emerald-800 font-bold uppercase text-[11px]" }, "Contr\xF4le final"), /* @__PURE__ */ React.createElement("h3", { className: "text-lg font-black" }, "\u{1F4CB} Totaux analytiques"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-gray-500" }, nomPatient, " | ", selectedOng)), /* @__PURE__ */ React.createElement("div", { className: "bg-gray-50 p-4 rounded-xl border shadow-inner space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 font-bold font-mono text-xs border-b pb-2 mb-2" }, /* @__PURE__ */ React.createElement("span", null, "CAT\xC9GORIE"), /* @__PURE__ */ React.createElement("span", { className: "text-right" }, "Montant")), CATEGORIES_LISTE.map((cat) => {
+        ), onglet === "dashboard_direction" && (userRole === "direction" || userRole === "administrateur") && /* @__PURE__ */ React.createElement(DashboardDirectionPanel, { verifications, paiements, medicaments, actes }), onglet === "dashboard_caisse" && (userRole === "comptable" || userRole === "direction" || userRole === "administrateur") && /* @__PURE__ */ React.createElement(DashboardCaissePanel, { verifications, paiements, userDisplayName, listeOng: listeOngNoms, showToast }), onglet === "calcul" && modePreValidation && /* @__PURE__ */ React.createElement("div", { className: "bg-white p-6 rounded-xl border border-emerald-400 shadow-xl space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: "text-center border-b pb-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-emerald-800 font-bold uppercase text-[11px]" }, "Contr\xF4le final"), /* @__PURE__ */ React.createElement("h3", { className: "text-lg font-black" }, "\u{1F4CB} Totaux analytiques"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-gray-500" }, nomPatient, " | ", selectedOng), (() => {
+          const r = resumeSejourFiches(fichesDossier);
+          return /* @__PURE__ */ React.createElement("p", { className: "text-xs text-gray-500 font-mono mt-0.5" }, "Entr\xE9e : ", r.entree, " \xB7 Sortie : ", r.sortie, " \xB7 Lit : ", r.lits);
+        })()), /* @__PURE__ */ React.createElement("div", { className: "bg-gray-50 p-4 rounded-xl border shadow-inner space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 font-bold font-mono text-xs border-b pb-2 mb-2" }, /* @__PURE__ */ React.createElement("span", null, "CAT\xC9GORIE"), /* @__PURE__ */ React.createElement("span", { className: "text-right" }, "Montant")), CATEGORIES_LISTE.map((cat) => {
           const m = cumulCategoriesDossierActif[cat.key];
           if (m === 0) return null;
           return /* @__PURE__ */ React.createElement("div", { key: cat.key, className: "grid grid-cols-2 font-mono text-[12px] py-1 border-b border-dashed" }, /* @__PURE__ */ React.createElement("span", null, cat.label), /* @__PURE__ */ React.createElement("span", { className: "text-right font-bold" }, formatPrix(m)));
