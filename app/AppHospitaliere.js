@@ -8,6 +8,7 @@ const { firebase, auth, db, LOG_TARGETS_KEY, LOG_DOSSIER_BROUILLON_KEY, enregist
 const { CONFIG_LITS, prixLit, CATEGORIES_LISTE, LISTE_ONG, estActeQuantiteUnique } = require('../utils/constants');
 const { MEDICAMENTS_PAR_DEFAUT, ACTES_PAR_DEFAUT } = require('../utils/defaultCatalog');
 const { formaterNomPropre, formatPrix } = require('../utils/helpers');
+const { resumeSejourFiches } = require('../utils/sejour');
 const { chiffrerTexte, dechiffrerTexte } = require('../utils/crypto');
 const { ArrowUp, ArrowDown } = require('../utils/icons');
 
@@ -1179,7 +1180,7 @@ function AppHospitaliere({ onQuitter, userRole, userDisplayName, userEmail, role
         {onglet === "dashboard_caisse" && (userRole === "comptable" || userRole === "direction" || userRole === "administrateur") && <DashboardCaissePanel verifications={verifications} paiements={paiements} userDisplayName={userDisplayName} listeOng={listeOngNoms} showToast={showToast} />}
         {onglet === "calcul" && modePreValidation && (
           <div className="bg-white p-6 rounded-xl border border-emerald-400 shadow-xl space-y-4">
-            <div className="text-center border-b pb-2"><span className="text-emerald-800 font-bold uppercase text-[11px]">Contrôle final</span><h3 className="text-lg font-black">📋 Totaux analytiques</h3><p className="text-xs text-gray-500">{nomPatient} | {selectedOng}</p></div>
+            <div className="text-center border-b pb-2"><span className="text-emerald-800 font-bold uppercase text-[11px]">Contrôle final</span><h3 className="text-lg font-black">📋 Totaux analytiques</h3><p className="text-xs text-gray-500">{nomPatient} | {selectedOng}</p>{(() => { const r = resumeSejourFiches(fichesDossier); return <p className="text-xs text-gray-500 font-mono mt-0.5">Entrée : {r.entree} · Sortie : {r.sortie} · Lit : {r.lits}</p>; })()}</div>
             <div className="bg-gray-50 p-4 rounded-xl border shadow-inner space-y-2">
               <div className="grid grid-cols-2 font-bold font-mono text-xs border-b pb-2 mb-2"><span>CATÉGORIE</span><span className="text-right">Montant</span></div>
               {CATEGORIES_LISTE.map(cat => { const m = cumulCategoriesDossierActif[cat.key]; if (m === 0) return null; return <div key={cat.key} className="grid grid-cols-2 font-mono text-[12px] py-1 border-b border-dashed"><span>{cat.label}</span><span className="text-right font-bold">{formatPrix(m)}</span></div>; })}
