@@ -28,7 +28,8 @@ function chargerExcelJS() {
 // Partenaires dont l'en-tête Excel porte la consigne de virement (compte du CHF) et le quadrillage
 // complet, comme le modèle envoyé à ALIMA. Ajouter ici un autre partenaire au besoin.
 const VIREMENT_PAR_ONG = {
-  'ALIMA': { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" }
+  'ALIMA': { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" },
+  'Capital Bank': { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" }
 };
 const nomCompletOng = (nom) => NOM_COMPLET_ONG[nom] || nom;
 // Rabais fixé par contrat pour certains partenaires -- toujours appliqué, jamais une case à cocher
@@ -741,6 +742,8 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
       // de pages en hauteur que nécessaire, pour que les colonnes ne débordent pas sur une 2e feuille.
       const ws = wb.addWorksheet("Facturation", { pageSetup: { paperSize: 5, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
       const virement = VIREMENT_PAR_ONG[ongCible];
+      // La ligne de virement occupe au moins 7 colonnes : un petit lot est complété avec des catégories vides.
+      if (virement) Object.keys(LABELS_EXPORT).filter(k => !clesVues.has(k)).slice(0, Math.max(0, 4 - colonnesExport.length)).forEach(k => colonnesExport.push({ key: k, label: LABELS_EXPORT[k] }));
       const derniereCol = colonnesExport.length + 3; // Nom(1) + Date(2) + colonnesExport(n) + Total
 
       let r = 1;
@@ -784,7 +787,7 @@ function HistoriqueVerifPanel({ verifications, setVerifications, onChargerPourMo
       r++;
       if (virement) {
         // Placé depuis la droite (le nombre de colonnes varie d'un lot à l'autre) : titulaire sur les
-        // 3 dernières colonnes, numéro de compte sur les 2 précédentes. Il y a toujours au moins 7 colonnes.
+        // 3 dernières colonnes, numéro de compte sur les 2 précédentes (au moins 7 colonnes, garanti plus haut).
         const colTitulaire = derniereCol - 2, colCompte = derniereCol - 4;
         ws.mergeCells(r, 1, r, 2);
         ws.getCell(r, 1).value = virement.consigne;

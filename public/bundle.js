@@ -3384,7 +3384,8 @@
         return promesseExcelJS;
       }
       var VIREMENT_PAR_ONG = {
-        "ALIMA": { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" }
+        "ALIMA": { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" },
+        "Capital Bank": { consigne: "Faites le Virement au Numero de compte suivant:", compte: "BNC-3360-001390", titulaire: "Centre Hospitalier de Fontaine" }
       };
       var nomCompletOng = (nom) => NOM_COMPLET_ONG[nom] || nom;
       var RABAIS_CONTRACTUEL_PAR_ONG = { "MSF-F": 10 };
@@ -3987,6 +3988,7 @@
             const wb = new window.ExcelJS.Workbook();
             const ws = wb.addWorksheet("Facturation", { pageSetup: { paperSize: 5, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
             const virement = VIREMENT_PAR_ONG[ongCible];
+            if (virement) Object.keys(LABELS_EXPORT).filter((k) => !clesVues.has(k)).slice(0, Math.max(0, 4 - colonnesExport.length)).forEach((k) => colonnesExport.push({ key: k, label: LABELS_EXPORT[k] }));
             const derniereCol = colonnesExport.length + 3;
             let r = 1;
             const ligneCentree = (texte, style) => {
